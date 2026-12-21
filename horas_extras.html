@@ -716,7 +716,7 @@ function labelTipo(t){
    ========================================================= */
 function agregarFilaEmpleado(itemExistente, itemId){
   filaCount++;
-  const id = itemId || ("nueva_" + filaCount);
+  const id = itemId || ("n" + Date.now().toString(36) + Math.random().toString(36).slice(2,6));
   const tipo = (itemExistente && itemExistente.tipo) || "100";
   const div = document.createElement("div");
   div.className = "carga-row";
@@ -812,10 +812,32 @@ function contarNoches(desdeISO, hastaISO){
   return Math.max(0, dias);
 }
 
+function hayFilasRepetidas(){
+  const vistos = new Set();
+  let repetidas = false;
+  document.querySelectorAll("#emp-filas .carga-row").forEach(f => {
+    if (vistos.has(f.dataset.itemId)) repetidas = true;
+    vistos.add(f.dataset.itemId);
+  });
+  return repetidas;
+}
+
 function enviarPlanillaEmpleado(){
+  if (hayFilasRepetidas()) {
+    alert("⚠ Detecté filas repetidas en tu planilla (puede mezclar o perder horas). Recargá la página, revisá tus horas y volvé a intentar. Si sigue igual, avisale a Pablo.");
+    return;
+  }
   const items = leerFilasEmpleado();
   if (Object.keys(items).length === 0) {
-    alert("Cargá al menos una hora extra antes de enviar.");
+    alert("Cargá al menos una hora extra antes de enviar. Revisá que cada fila tenga fecha y horas completas.");
+    return;
+  }
+  if (!PERIODO_ACTIVO_ID || !PERIODOS[PERIODO_ACTIVO_ID]) {
+    alert("⚠ No hay un período abierto en este momento. Avisale a Pablo.");
+    return;
+  }
+  if (navigator.onLine === false) {
+    alert("⚠ No tenés conexión a internet. Conectate y volvé a intentar.");
     return;
   }
   if (!confirm("¿Confirmás el envío? Una vez enviada no vas a poder modificarla.")) return;
@@ -827,17 +849,19 @@ function enviarPlanillaEmpleado(){
     items: items
   }).then(() => {
     cargarVistaEmpleado();
+  }).catch(err => {
+    alert("⚠ No se pudo enviar tu planilla. Sacale una captura a este mensaje y mandásela a Pablo.\n\nDetalle: " + (err && err.message ? err.message : err));
   });
 }
 
 // Autoguardado de borrador cada vez que cambia algo (simple: al salir del campo)
 document.addEventListener("blur", (e) => {
-  if (e.target.closest && e.target.closest("#emp-filas") && empleadoActualId && PERIODO_ACTIVO_ID) {
+  if (e.target.closest && e.target.closest("#emp-filas") && empleadoActualId && PERIODO_ACTIVO_ID && !document.getElementById("emp-form-carga").classList.contains("hidden")) {
     const items = leerFilasEmpleado();
     db.ref(`${ROOT}/cargas/${PERIODO_ACTIVO_ID}/${empleadoActualId}`).update({
       estado: "borrador",
       items: items
-    });
+    }).catch(err => { console.warn("No se pudo autoguardar el borrador:", err); });
   }
 }, true);
 
@@ -1009,7 +1033,7 @@ function filaEditableHTML(iid, it){
 let nuevaFilaDetalleCount = 0;
 function agregarFilaDetalleAdmin(){
   nuevaFilaDetalleCount++;
-  const iid = "nueva_" + nuevaFilaDetalleCount;
+  const iid = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
   document.querySelector("#tabla-detalle tbody").insertAdjacentHTML("beforeend", filaEditableHTML(iid));
 }
 
